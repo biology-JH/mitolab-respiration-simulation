@@ -61,7 +61,21 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     track(x-w/2,y-20,w,sub?52:42,label);
   };
   const badge=(x:number,y:number,label:string,color:string)=>{ctx!.save();ctx!.shadowBlur=18;ctx!.shadowColor=color;ctx!.fillStyle="#1c1030";ctx!.strokeStyle=color;ctx!.lineWidth=2;ctx!.beginPath();ctx!.roundRect(x-37,y-17,74,34,17);ctx!.fill();ctx!.stroke();ctx!.restore();text(label,x,y+5,14,"#ffffff","900","center");track(x-39,y-19,78,38,label);};
+  const miniBadge=(x:number,y:number,label:string,color:string)=>{ctx!.save();ctx!.shadowBlur=12;ctx!.shadowColor=color;ctx!.fillStyle="#1c1030";ctx!.strokeStyle=color;ctx!.lineWidth=1.6;ctx!.beginPath();ctx!.roundRect(x-26,y-12,52,24,12);ctx!.fill();ctx!.stroke();ctx!.restore();text(label,x,y+4,11,"#ffffff","900","center");track(x-27,y-13,54,26,label);};
+  const flyMini=(x0:number,y0:number,cx:number,cy:number,x1:number,y1:number,u:number,label:string,color:string)=>{const e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;const x=(1-e)*(1-e)*x0+2*(1-e)*e*cx+e*e*x1,y=(1-e)*(1-e)*y0+2*(1-e)*e*cy+e*e*y1;miniBadge(x,y,label,color);};
   const arrowHead=(x:number,y:number,angle:number,color:string)=>{ctx!.save();ctx!.translate(x,y);ctx!.rotate(angle);ctx!.fillStyle=color;ctx!.shadowColor=color;ctx!.shadowBlur=12;ctx!.beginPath();ctx!.moveTo(-9,-7);ctx!.lineTo(8,0);ctx!.lineTo(-9,7);ctx!.closePath();ctx!.fill();ctx!.restore();};
+  // badge flying along a quadratic path with eased progress (0..1)
+  const flyBadge=(x0:number,y0:number,cx:number,cy:number,x1:number,y1:number,u:number,label:string,color:string)=>{
+    const e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+    const x=(1-e)*(1-e)*x0+2*(1-e)*e*cx+e*e*x1, y=(1-e)*(1-e)*y0+2*(1-e)*e*cy+e*e*y1;
+    badge(x,y,label,color); return {x,y};
+  };
+  // linked carbon spheres centred at (x,y), optionally rotated
+  const carbonChain=(x:number,y:number,n:number,color:string,angle=0,sc=1)=>{
+    ctx!.save();ctx!.translate(x,y);ctx!.rotate(angle);
+    for(let j=0;j<n;j++){const bx=(j-(n-1)/2)*15*sc; if(j)line([[bx-15*sc,0],[bx-8*sc,0]],"#ffe9b0",3*sc,.95); glowDot(bx,0,5.2*sc,j%2?"#7bf1d3":color,15);}
+    ctx!.restore();
+  };
 
   const frameDraw=(now:number, scheduleNext=true)=>{
     const dt=Math.min((now-last)/1000,.04);last=now;
@@ -112,22 +126,35 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
       text(`${Math.round(Number(val))}%`,x+142,y+9,12,"#ffffff","800","right");
     });
 
-    // --- Glycolysis flow (left) ---
-    molLabel(160,88,"Glucose · 6C",6,"#34d399",undefined,170);
+    // --- Glycolysis flow (left) — continuously animated ---
+    // Glucose pill + travelling 6C spheres that split into two 3C chains each cycle
+    rr(75,68,170,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("Glucose · 6C",160,84,14,"#ffffff","800","center");track(75,68,170,42,"Glucose · 6C");
+    const glyPhase=(t*.55)%1; // 0..1 loop: gather -> split -> drift -> reset
+    const splitU=Math.max(0,Math.min(1,(glyPhase-.15)/.45));
+    const splitE=splitU*splitU*(3-2*splitU);
+    const glyY=112+splitE*128, glyOff=splitE*34;
+    if(splitU<.04) carbonChain(160,112,6,"#34d399",0,.95);
+    else{carbonChain(160-splitE*32,glyY,3,"#34d399",-splitE*.5,.95); carbonChain(160+splitE*32,glyY,3,"#34d399",splitE*.5,.95);}
     text("2 ATP → 2 ADP + Pi",160,138,12,"#ffd166","800","center");
-    molLabel(160,166,"Hexose bisphosphate · 6C",6,"#fbbf24","phosphorylated 6C",210);
-    line([[160,200],[160,216]],"#ffe9b0",3);arrowHead(160,220,Math.PI/2,"#ffe9b0");
+    // hexose bisphosphate pill (phosphorylated glucose, before lysis)
+    rr(55,146,210,34,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("Hexose bisphosphate · 6C",160,161,13,"#ffffff","800","center");text("phosphorylated 6C",160,175,10,"#ffd9a8","700","center");track(55,146,210,34,"Hexose bisphosphate · 6C");
     text("lysis: splits in two",160,234,11,"#ffe9c9","700","center");
+    line([[160,196],[160,212]],"#ffe9b0",3);arrowHead(160,216,Math.PI/2,"#ffe9b0");
     // Two TP under one pill (two chains)
     rr(55,246,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Triose phosphate · 3C",160,262,13,"#ffffff","800","center");track(55,246,210,52,"Triose phosphate · 3C");
     chain(128,282,3,"#34d399",.9);chain(192,282,3,"#34d399",.9);
     text("each TP oxidized: NAD⁺ → NADH",160,306,11,"#7dd3fc","800","center");
+    // glycolysis launches ATP + NADH badges rightward (FADH₂ is NOT made here)
+    {const au=(t*.5)%1; flyMini(212,282,280,246,304,256,au,"ATP","#ffb020");
+     const nu=(t*.5+.5)%1; flyMini(212,296,272,332,296,348,nu,"NADH","#22d3ee");}
     if(state.mode==="aerobic"){
       rr(55,314,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,330,13,"#ffffff","800","center");track(55,314,210,42,"Pyruvate · 3C");
       chain(128,350,3,"#34d399",.9);chain(192,350,3,"#34d399",.9);
       text("net per glucose: 2 ATP · 2 NADH · 2 pyruvate",160,366,11,"#d1fae5","700","center");
       ctx!.save();ctx!.setLineDash([6,5]);ctx!.lineWidth=3;ctx!.strokeStyle="#f9a8d4";ctx!.beginPath();ctx!.moveTo(268,322);ctx!.quadraticCurveTo(330,250,378,190);ctx!.stroke();ctx!.restore();
       arrowHead(384,186,-.9,"#f9a8d4");
+      // pyruvate 3C spheres physically travel through the transport protein into the matrix
+      for(let k=0;k<2;k++){const u=(t*.35+k*.5)%1;const px=(1-u)*(1-u)*268+2*(1-u)*u*330+u*u*396, py=(1-u)*(1-u)*322+2*(1-u)*u*250+u*u*178; carbonChain(px,py,3,"#34d399",-.6,.85);}
       rr(252,272,132,28,14,"rgba(24,10,28,.88)","#f9a8d4");text("transport protein",318,290,11,"#ffffff","800","center");track(252,272,132,28,"Transport protein");
     } else if(state.mode==="lactate"){
       rr(55,314,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,330,13,"#ffffff","800","center");track(55,314,210,42,"Pyruvate · 3C");
@@ -151,8 +178,16 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     text("−CO₂ · NAD⁺ → NADH · +CoA",470,140,12,"#fde68a","800","center");
     line([[470,148],[470,164]],"#ffe9b0",3);arrowHead(470,168,Math.PI/2,"#ffe9b0");
     molLabel(470,194,"Acetyl-CoA · 2C",2,"#fbbf24",undefined,160);
-    // CO2 from link
-    glowDot(572,100+Math.sin(t*2)*4,8,"#fb923c",18);text("CO₂",572,84,13,"#ffedd5","800","center");track(557,85,32,32,"CO₂");
+    if(!anaerobic && state.oxygen){
+      // travelling pyruvate (3C) descends, sheds CO₂ rising, becomes acetyl-CoA (2C)
+      const lu=(t*.6)%1;
+      if(lu<.55){const u=lu/.55; carbonChain(470,150+u*30,3,"#34d399",0,.9);}
+      else{const u=(lu-.55)/.45; carbonChain(470,182+u*10,2,"#fbbf24",0,.9);
+        const co2y=176-u*46, co2x=470+u*86; glowDot(co2x,co2y,7,"#fb923c",17); text("CO₂",co2x,co2y-11,11,"#ffedd5","800","center"); track(co2x-16,co2y-18,32,32,"CO₂");
+        if(u>.3){const bu=(u-.3)/.7; flyMini(470,196,420,272,308,324,bu,"NADH","#22d3ee");}}
+    }
+    // CO2 from link (static marker when stalled/paused)
+    if(anaerobic||!state.oxygen){glowDot(572,100+Math.sin(t*2)*4,8,"#fb923c",18);text("CO₂",572,84,13,"#ffedd5","800","center");track(557,85,32,32,"CO₂");}
     ctx!.restore();
     if(anaerobic){text("LINK PAUSED (ANAEROBIC)",470,240,12,"#f9a8d4","800","center");}
     else if(!state.oxygen){text("LINK STALLED — NAD⁺ DEPLETED (O₂ OFF)",470,240,12,"#fca5a5","800","center");}
@@ -169,16 +204,47 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     const kAlpha = krebsStalled? .45 : 1;
     ctx!.save();ctx!.globalAlpha=kAlpha*mitoDim;
     // 12 o'clock Citrate 6C
-    molLabel(cx,cy-rad,"Citrate · 6C",6,"#34d399","acetyl-CoA 2C + oxaloacetate 4C",190);
+    molLabel(cx,cy-rad,"Citrate · 6C",6,"#34d399","acetyl-CoA 2C + oxaloacetate 4C → −CoA",212);
     // 3 o'clock 5C
     molLabel(cx+rad+88,cy,"5C intermediate · α-ketoglutarate",5,"#2dd4bf","−CO₂ · NAD⁺ → NADH",196);
     // 6 o'clock 4C
     molLabel(cx,cy+rad+22,"4C compound · Succinyl-CoA → Malate",4,"#a3e635","−CO₂ · NADH · 1 ATP",210);
     // 9 o'clock Oxaloacetate 4C
-    molLabel(cx-rad-88,cy,"Oxaloacetate · 4C",4,"#34d399","FADH₂ + NADH · regenerated",186);
+    molLabel(cx-rad-88,cy,"Oxaloacetate · 4C",4,"#34d399","FAD → FADH₂ · NAD⁺ → NADH · OAA regenerated",212);
     ctx!.restore();
-    // CO2 beads at decarboxylations
-    if(!krebsStalled){glowDot(cx+118,cy-82,7,"#fb923c",16);text("CO₂",cx+118,cy-68,12,"#ffedd5","800","center");track(cx+103,cy-96,32,32,"CO₂");glowDot(cx+125,cy+68,7,"#fb923c",16);text("CO₂",cx+125,cy+54,12,"#ffedd5","800","center");track(cx+110,cy+48,32,32,"CO₂");}
+    if(!krebsStalled){
+      // carbon spheres travel the FULL clockwise circle; carbon count drops 6C -> 5C -> 4C -> 4C at each quadrant
+      const stageDefs=[{n:6,c:"#34d399"},{n:5,c:"#2dd4bf"},{n:4,c:"#a3e635"},{n:4,c:"#34d399"}];
+      const carrier:[string,string][]=[["NADH","#22d3ee"],["ATP","#ffb020"],["FADH₂","#2dd4ff"],["NADH","#22d3ee"]];
+      for(let sIdx=0;sIdx<4;sIdx++){
+        const u=((t*.22)+sIdx*.25)%1; // clockwise: angle increases top->right->bottom->left, full 2PI circuit
+        const a=-Math.PI/2+u*Math.PI*2;
+        const px=cx+rad*Math.cos(a), py=cy+rad*.82*Math.sin(a);
+        const quadrant=Math.min(3,Math.max(0,Math.floor(u*4)%4));
+        const qphase=(u*4)%1;
+        const sd=stageDefs[quadrant];
+        carbonChain(px,py,sd.n,sd.c,a+Math.PI/2,.8);
+        // at citrate formation (top, entering quadrant 0): release -CoA back toward the link reaction
+        if(quadrant===0&&qphase>.12&&qphase<.55){
+          const coaU=(qphase-.12)/.43;
+          const coax=px-14-coaU*150, coay=py-16-coaU*26+Math.sin(t*3+sIdx)*3;
+          miniBadge(coax,coay,"−CoA","#fbbf24");
+        }
+        // launch one carrier badge just ahead of the chain, mid-quadrant inside the wheel (clear of cardinal labels)
+        if(qphase>.42&&qphase<.72){
+          const tx=-Math.sin(a), ty=Math.cos(a)*.82;
+          const bx=px+tx*20-Math.cos(a)*16, by=py+ty*20-Math.sin(a)*13;
+          const [lab,col]=carrier[quadrant];
+          miniBadge(bx,by,lab,col);
+        }
+        // shed CO2 outward just after the two decarboxylation steps (entering 5C and 4C stages)
+        if((quadrant===1||quadrant===2)&&qphase>.18&&qphase<.5){
+          const co=14+(qphase-.18)*60;
+          const cpx=px+Math.cos(a)*co-Math.sin(a)*8, cpy=py+Math.sin(a)*co*.85+Math.cos(a)*6;
+          glowDot(cpx,cpy,6,"#fb923c",15); text("CO₂",cpx,cpy-9,10,"#ffedd5","800","center"); track(cpx-14,cpy-16,30,30,"CO₂");
+        }
+      }
+    }
     // live counter per glucose
     text(krebsStalled?"KREBS":"KREBS CYCLE",cx,cy-14,13,"#ffe4e6","900","center");
     text(krebsStalled?"STALLED":"per glucose (2 turns)",cx,cy+2,10,"#fecdd3","700","center");
@@ -191,13 +257,17 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     // --- Middle zone: inner membrane / cristae ---
     // membrane band y 410-500
     rr(0,408,W,98,0,anaerobic?"#2e1a3d":"#4c1d95");
-    rr(16,410,470,26,8,"rgba(24,10,28,.92)","#8b5cf6");text("INNER MEMBRANE · CRISTAE · ETC",26,428,13,"#e9d5ff","900");
+    rr(16,394,470,26,8,"rgba(24,10,28,.92)","#8b5cf6");text("INNER MEMBRANE · CRISTAE · ETC",26,412,13,"#e9d5ff","900");
     const centers=[130,250,380,510,640,770,900,1045];
     for(let row=0;row<2;row++)for(let i=0;i<58;i++){const x=i*21+10;if(centers.some(c=>Math.abs(c-x)<52))continue;const y=row?492:442;glowDot(x,y,6,"#c4b5fd",9);line([[x,y+(row?-5:5)],[x,y+(row?-34:34)]],"#8b7bb8",3,.85);glowDot(x,y+(row?-34:34),4,"#a78bfa",5);}
 
-    // electron route line
-    const ex=[130,250,380,510,640,770,900];
-    for(let i=0;i<ex.length-1;i++)line([[ex[i],462],[ex[i+1],462]], anaerobic||!state.oxygen?"#67e8f9":"#22d3ee",3,(anaerobic||!state.oxygen)?.25:.5);
+    // electron route: glowing cyan pathway, strictly LEFT -> RIGHT
+    const ex=[130,250,380,510,640,770];
+    const ey=462;
+    ctx!.save();ctx!.shadowBlur=14;ctx!.shadowColor="#22d3ee";ctx!.strokeStyle="#22d3ee";ctx!.lineWidth=4;ctx!.beginPath();ctx!.moveTo(ex[0],ey);
+    for(let i=1;i<ex.length;i++)ctx!.lineTo(ex[i],ey); ctx!.stroke();ctx!.restore();
+    for(let i=0;i<ex.length-1;i++)arrowHead((ex[i]+ex[i+1])/2,ey,0,"#a5f3fc");
+    text("e⁻ flow →",852,ey+5,12,"#a5f3fc","900","left");
     // complexes drawn by generic node shapes with distinct colours
     const drawComplex=(x:number,label:string,color:string,fill:string,title:string,sub:string)=>{
       ctx!.save();ctx!.globalAlpha=anaerobic?.55:1;ctx!.shadowBlur=18;ctx!.shadowColor=color;ctx!.fillStyle=fill;ctx!.strokeStyle=color;ctx!.lineWidth=2;
@@ -216,51 +286,82 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     drawComplex(250,"Complex II","#38bdf8","#1e3a5f","Complex II","");
     drawCoQ(380);
     drawComplex(510,"Complex III","#e879f9","#701a75","Complex III","");
-    // Cytochrome c peripheral (above membrane right side)
+    // Cytochrome c peripheral carrier between III and IV
     ctx!.save();ctx!.globalAlpha=anaerobic?.55:1;ctx!.shadowBlur=16;ctx!.shadowColor="#fb7185";ctx!.fillStyle="#881337";ctx!.strokeStyle="#fda4af";ctx!.lineWidth=2;ctx!.beginPath();ctx!.ellipse(640,448,22,13,-.2,0,Math.PI*2);ctx!.fill();ctx!.stroke();ctx!.restore();glowDot(640,448,5,"#ffe4e6",12);
     rr(584,506,112,22,11,"rgba(24,10,28,.92)","#fb7185");text("Cytochrome c",640,521,11,"#ffffff","900","center");track(584,430,112,98,"Cytochrome c");
-    drawComplex(770,"Complex IV","#f472b6","#831843","Complex IV","½O₂ + 2e⁻ + 2H⁺ → H₂O");
-    // O2 badge near Complex IV
+    drawComplex(770,"Complex IV","#f472b6","#831843","Complex IV","");
+    // O2 badge near Complex IV (terminal acceptor, right side only)
     if(state.oxygen && !anaerobic){badge(770,540,"O₂","#f472b6");}
-    // ATP synthase mushroom at 1045
+    // ATP synthase mushroom at 1045 (F1 head in matrix above, Fo rotor through membrane)
     ctx!.save();ctx!.globalAlpha=anaerobic?.6:1;ctx!.translate(1045,452);
     const spinning = !anaerobic && state.oxygen;
-    ctx!.save();ctx!.rotate(spinning?t*1.9:0);ctx!.shadowBlur=20;ctx!.shadowColor="#ffb020";ctx!.fillStyle="#92400e";ctx!.strokeStyle="#fcd34d";ctx!.lineWidth=2;
+    ctx!.save();ctx!.rotate(spinning?t*2.4:0);ctx!.shadowBlur=20;ctx!.shadowColor="#ffb020";ctx!.fillStyle="#92400e";ctx!.strokeStyle="#fcd34d";ctx!.lineWidth=2;
     for(let i=0;i<6;i++){ctx!.save();ctx!.rotate(i*Math.PI/3);ctx!.beginPath();ctx!.ellipse(0,-24,13,23,0,0,Math.PI*2);ctx!.fill();ctx!.stroke();ctx!.restore();}
     ctx!.restore();
     ctx!.beginPath();ctx!.moveTo(1032,472);ctx!.lineTo(1058,472);ctx!.lineTo(1053,500);ctx!.lineTo(1037,500);ctx!.closePath();ctx!.fillStyle="#d97706";ctx!.fill();
     glowDot(1045,504,12,"#fcd34d",18);ctx!.restore();
     rr(989,506,112,22,11,"rgba(24,10,28,.92)","#fbbf24");text("ATP synthase",1045,521,11,"#ffffff","900","center");track(989,420,112,108,"ATP synthase");
-    text("F₀ rotor + F₁ head (matrix)",1045,404,10,"#fde68a","800","center");
+    text("F₀ rotor + F₁ head (matrix)",1045,362,10,"#fde68a","800","center");
 
-    // electron particles along chain
     if(!anaerobic && state.oxygen){
-      const p=(t*110)%6,i=Math.floor(p),f=p-i;const x1=ex[i],x2=ex[i+1];badge(x1+(x2-x1)*f,462,"e⁻","#22d3ee");
-      // NADH docking at CI, FADH2 at CII
-      badge(130,390+Math.sin(t*2)*2,"NADH","#22d3ee");
-      badge(250,390+Math.cos(t*2)*2,"FADH₂","#2dd4ff");
+      // 1) DOWNWARD proton pumping at I, III, IV: magenta H+ ions cross matrix (above) -> IMS (below)
+      [130,510,770].forEach((x,ci)=>{
+        for(let i=0;i<3;i++){
+          const u=(t*.7+i/3+ci*.17)%1;
+          const px=x+(i-1)*18, py=418+u*92; // crosses the membrane downward through the channel
+          glowDot(px,py,5,"#e879f9",14); text("H⁺",px,py+4,11,"#fae8ff","900","center");
+        }
+        // channel glow while pumping
+        ctx!.save();ctx!.globalAlpha=.5;ctx!.strokeStyle="#f0abfc";ctx!.lineWidth=3;ctx!.beginPath();ctx!.moveTo(x,428);ctx!.lineTo(x,498);ctx!.stroke();ctx!.restore();
+      });
+      // 2) NADH badges fly DOWN from matrix sources to dock at Complex I; FADH2 to Complex II
+      const nadhSources:[number,number][]=[[160,296],[822,158]];
+      nadhSources.forEach(([sx,sy],si)=>{
+        const u=(t*.4+si*.5)%1;
+        if(u<.82){flyMini(sx,sy,(sx+130)/2+24,332,142,438,u/.82,"NADH","#22d3ee");}
+        else{const v=(u-.82)/.18;
+          miniBadge(142,438,"NADH","#22d3ee");
+          text("NAD⁺",80,442-v*6,11,"#c4b5fd","800","center");
+        }
+      });
+      {const u=(t*.4+.25)%1;
+       if(u<.82){flyMini(800,258,590,332,250,436,u/.82,"FADH₂","#2dd4ff");}
+       else{const v=(u-.82)/.18; miniBadge(250,436,"FADH₂","#2dd4ff"); text("FAD",296,440-v*6,11,"#c4b5fd","800","center");}}
+      // 3) cyan electrons stream strictly LEFT -> RIGHT I/II -> CoQ -> III -> Cyt c -> IV
+      for(let k=0;k<2;k++){
+        const p=((t*.5)+k*.5)%1;
+        const x=130+p*(770-130);
+        badge(x,ey,"e⁻","#22d3ee");
+      }
+      // electrons that started at Complex II join at CoQ (never spawn at right)
+      {const p=((t*.55)+.5)%1; if(p>.19){const x=250+((p-.19)/.81)*(770-250); badge(x,ey+18,"e⁻","#22d3ee");}}
+      // 4) ONLY at Complex IV (right): e- + 1/2 O2 + 2H+ -> H2O rising into matrix
+      {const u=(t*.45)%1; miniBadge(770,432-u*30,"H₂O","#7dd3fc");}
+      text("½O₂ + 2e⁻ + 2H⁺ → H₂O",770,382,10,"#bae6fd","800","center");
+      // 5) UPWARD chemiosmosis through ATP synthase: IMS (below) -> matrix (above), ATP released upward
+      for(let i=0;i<3;i++){
+        const u=(t*.65+i/3)%1;
+        const py=512-u*104; // rises through the rotor channel
+        miniBadge(1045,py,"H⁺","#e879f9");
+      }
+      for(let k=0;k<2;k++){
+        const u=(t*.5+k*.5)%1;
+        const ax=1045-78*u, ay=424-u*36;
+        miniBadge(ax,ay,"ATP","#ffb020");
+      }
+      text("ADP + Pi → ATP",1045,338,11,"#fde68a","800","center");
     } else if(!anaerobic && !state.oxygen){
-      // backed-up electrons: static glowing dots crowding chain
-      ex.forEach((x,i)=>{glowDot(x,462,6,"#22d3ee",16);if(i%2===0)text("e⁻",x,450,11,"#a5f3fc","900","center");});
+      // backed-up electrons crowd the chain (no flow, no H2O, no pumping)
+      ex.forEach((x,i)=>{glowDot(x,ey,6,"#22d3ee",16);if(i%2===0)text("e⁻",x,450,11,"#a5f3fc","900","center");});
       text("⚠ ELECTRONS BACK UP — NO TERMINAL ACCEPTOR",520,404,12,"#fca5a5","900","center");
     }
-    // proton pumping at I, III, IV (matrix -> IMS, downward in our layout: matrix is above, IMS below)
-    if(!anaerobic && state.oxygen){
-      [130,510,770].forEach((x,ci)=>{for(let i=0;i<3;i++){const y=438+((t*70+i*36+ci*14)%44);badge(x+(i-1)*16,y,"H⁺","#e879f9");}});
-    }
-    // H2O at complex IV
-    if(!anaerobic && state.oxygen){badge(842,380,"H₂O","#7dd3fc");}
 
     // --- Lower zone: intermembrane space gradient ---
     text("INTERMEMBRANE SPACE  ·  H⁺ ELECTROCHEMICAL GRADIENT",24,552,15,"#f0abfc","900");
-    const protonCount = anaerobic? 6 : !state.oxygen? Math.max(4,Math.round(10+pools.nadh*.08)) : Math.min(38,Math.round(16+pools.atp*.22));
-    for(let i=0;i<protonCount;i++){const x=80+(i*89)%1060,y=566+((i*29+Math.sin(t*2+i)*10)%78);const bx=x+Math.sin(t*3+i)*7,by=y+Math.cos(t*2.2+i)*5;glowDot(bx,by,4.5,"#e879f9",13);if(i%5===0)text("H⁺",bx,by+5,12,"#fae8ff","900","center");}
-    track(24,540,600,105,"H⁺ proton");
-    if(!anaerobic && state.oxygen){
-      // H+ rushing through ATP synthase downward to matrix (visual: from IMS up through synthase)
-      for(let i=0;i<3;i++){const y=540-((t*80+i*34)%70);badge(1045,y,"H⁺","#e879f9");}
-      badge(938,428,"ATP","#ffb020");
-    }
+    const protonCount = anaerobic? 6 : !state.oxygen? Math.max(4,Math.round(8+pools.nadh*.06)) : 28;
+    for(let i=0;i<protonCount;i++){const x=70+(i*97)%1070,y=562+((i*31+Math.sin(t*2.4+i)*12)%84);const bx=x+Math.sin(t*3.2+i)*9,by=y+Math.cos(t*2.6+i)*7;glowDot(bx,by,5,"#e879f9",14);if(i%3===0)text("H⁺",bx,by+5,12,"#fae8ff","900","center");}
+    track(24,540,800,105,"H⁺ proton");
+    if(!anaerobic && state.oxygen) text("H⁺ pumped in at Complexes I · III · IV — rushes up through ATP synthase ↑",600,600,12,"#f0abfc","800","center");
     if(anaerobic) text("Gradient collapsed — fermentation only · net 2 ATP per glucose",600,600,13,"#f9a8d4","800","center");
     if(!anaerobic && !state.oxygen) text("O₂ OFF: pumping halted · ATP synthase stopped · NAD⁺/FAD depleted · Krebs & link stalled",600,600,13,"#fca5a5","800","center");
 
