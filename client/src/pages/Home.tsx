@@ -56,7 +56,7 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
   const molLabel=(x:number,y:number,label:string,n:number,color:string,sub?:string,w=150)=>{
     rr(x-w/2,y-20,w,sub?34:24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");
     text(label,x,y-5,label.length>24?12:label.length>18?13:14,"#ffffff","800","center");
-    if(sub) text(sub,x,y+9,10,"#ffd9a8","700","center");
+    if(sub){const fs=sub.length>34?8.5:sub.length>28?9.5:10; text(sub,x,y+9,fs,"#ffd9a8","700","center");}
     chain(x,y+22,n,color,.9);
     track(x-w/2,y-20,w,sub?52:42,label);
   };
@@ -143,10 +143,10 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     // Two TP under one pill (two chains)
     rr(55,246,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Triose phosphate · 3C",160,262,13,"#ffffff","800","center");track(55,246,210,52,"Triose phosphate · 3C");
     chain(128,282,3,"#34d399",.9);chain(192,282,3,"#34d399",.9);
-    text("each TP oxidized: NAD⁺ → NADH",160,306,11,"#7dd3fc","800","center");
-    // glycolysis launches ATP + NADH badges rightward (FADH₂ is NOT made here)
+    // glycolysis launches ATP + NADH badges rightward (FADH₂ is NOT made here) — drawn UNDER the text labels
     {const au=(t*.5)%1; flyMini(212,282,280,246,304,256,au,"ATP","#ffb020");
-     const nu=(t*.5+.5)%1; flyMini(212,296,272,332,296,348,nu,"NADH","#22d3ee");}
+     const nu=(t*.5+.5)%1; flyMini(286,352,310,372,340,378,nu,"NADH","#22d3ee");}
+    text("each TP oxidized: NAD⁺ → NADH",160,306,11,"#7dd3fc","800","center");
     if(state.mode==="aerobic"){
       rr(55,314,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,330,13,"#ffffff","800","center");track(55,314,210,42,"Pyruvate · 3C");
       chain(128,350,3,"#34d399",.9);chain(192,350,3,"#34d399",.9);
@@ -155,7 +155,12 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
       arrowHead(384,186,-.9,"#f9a8d4");
       // pyruvate 3C spheres physically travel through the transport protein into the matrix
       for(let k=0;k<2;k++){const u=(t*.35+k*.5)%1;const px=(1-u)*(1-u)*268+2*(1-u)*u*330+u*u*396, py=(1-u)*(1-u)*322+2*(1-u)*u*250+u*u*178; carbonChain(px,py,3,"#34d399",-.6,.85);}
-      rr(252,272,132,28,14,"rgba(24,10,28,.88)","#f9a8d4");text("transport protein",318,290,11,"#ffffff","800","center");track(252,272,132,28,"Transport protein");
+      rr(55,246,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Triose phosphate · 3C",160,262,13,"#ffffff","800","center");track(55,246,210,52,"Triose phosphate · 3C");
+    rr(55,314,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,330,13,"#ffffff","800","center");track(55,314,210,42,"Pyruvate · 3C");
+    rr(252,272,132,28,14,"rgba(24,10,28,.88)","#f9a8d4");text("transport protein",318,290,11,"#ffffff","800","center");track(252,272,132,28,"Transport protein");
+      // keep key glycolysis labels on top of any flying badge that passes over them
+      text("each TP oxidized: NAD⁺ → NADH",160,306,11,"#7dd3fc","800","center");
+      text("net per glucose: 2 ATP · 2 NADH · 2 pyruvate",160,366,11,"#d1fae5","700","center");
     } else if(state.mode==="lactate"){
       rr(55,314,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,330,13,"#ffffff","800","center");track(55,314,210,42,"Pyruvate · 3C");
       chain(128,350,3,"#34d399",.9);chain(192,350,3,"#34d399",.9);
@@ -175,6 +180,7 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     // --- Link reaction (matrix, centre-left) ---
     ctx!.save();ctx!.globalAlpha=mitoDim;
     molLabel(470,96,"Pyruvate · 3C",3,"#34d399",undefined,160);
+    // (reaction text redrawn on top after the flying NADH badge below)
     text("−CO₂ · NAD⁺ → NADH · +CoA",470,140,12,"#fde68a","800","center");
     line([[470,148],[470,164]],"#ffe9b0",3);arrowHead(470,168,Math.PI/2,"#ffe9b0");
     molLabel(470,194,"Acetyl-CoA · 2C",2,"#fbbf24",undefined,160);
@@ -183,8 +189,9 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
       const lu=(t*.6)%1;
       if(lu<.55){const u=lu/.55; carbonChain(470,150+u*30,3,"#34d399",0,.9);}
       else{const u=(lu-.55)/.45; carbonChain(470,182+u*10,2,"#fbbf24",0,.9);
-        const co2y=176-u*46, co2x=470+u*86; glowDot(co2x,co2y,7,"#fb923c",17); text("CO₂",co2x,co2y-11,11,"#ffedd5","800","center"); track(co2x-16,co2y-18,32,32,"CO₂");
-        if(u>.3){const bu=(u-.3)/.7; flyMini(470,196,420,272,308,324,bu,"NADH","#22d3ee");}}
+        const co2x=578+u*8, co2y=190-u*76; glowDot(co2x,co2y,7,"#fb923c",17); text("CO₂",co2x,co2y-11,11,"#ffedd5","800","center"); track(co2x-16,co2y-18,32,32,"CO₂");
+        if(u>.3){const bu=(u-.3)/.7; flyMini(470,196,420,272,312,330,bu,"NADH","#22d3ee");}
+        text("−CO₂ · NAD⁺ → NADH · +CoA",470,140,12,"#fde68a","800","center");}
     }
     // CO2 from link (static marker when stalled/paused)
     if(anaerobic||!state.oxygen){glowDot(572,100+Math.sin(t*2)*4,8,"#fb923c",18);text("CO₂",572,84,13,"#ffedd5","800","center");track(557,85,32,32,"CO₂");}
@@ -204,13 +211,19 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     const kAlpha = krebsStalled? .45 : 1;
     ctx!.save();ctx!.globalAlpha=kAlpha*mitoDim;
     // 12 o'clock Citrate 6C
-    molLabel(cx,cy-rad,"Citrate · 6C",6,"#34d399","acetyl-CoA 2C + oxaloacetate 4C → −CoA",212);
+    molLabel(cx-24,cy-rad,"Citrate · 6C",6,"#34d399","Acetyl-CoA (2C) + OAA (4C) → Citrate (6C) + CoA",212);
     // 3 o'clock 5C
     molLabel(cx+rad+88,cy,"5C intermediate · α-ketoglutarate",5,"#2dd4bf","−CO₂ · NAD⁺ → NADH",196);
     // 6 o'clock 4C
     molLabel(cx,cy+rad+22,"4C compound · Succinyl-CoA → Malate",4,"#a3e635","−CO₂ · NADH · 1 ATP",210);
     // 9 o'clock Oxaloacetate 4C
-    molLabel(cx-rad-88,cy,"Oxaloacetate · 4C",4,"#34d399","FAD → FADH₂ · NAD⁺ → NADH · OAA regenerated",212);
+    molLabel(cx-rad-153,cy+52,"Oxaloacetate · 4C",4,"#34d399","FAD → FADH₂ · NAD⁺ → NADH · OAA regenerated",224);
+    molLabel(cx+rad+88,cy,"5C intermediate · α-ketoglutarate",5,"#2dd4bf","−CO₂ · NAD⁺ → NADH",196);
+    molLabel(cx,cy+rad+22,"4C compound · Succinyl-CoA → Malate",4,"#a3e635","−CO₂ · NADH · 1 ATP",210);
+    text(krebsStalled?"KREBS":"KREBS CYCLE",cx,cy-14,13,"#ffe4e6","900","center");
+    text(krebsStalled?"STALLED":"per glucose (2 turns)",cx,cy+2,10,"#fecdd3","700","center");
+    text(krebsStalled?"(no O₂ / anaerobic)":"4 CO₂ · 6 NADH",cx,cy+18,11,"#ffffff","800","center");
+    if(!krebsStalled)text("2 FADH₂ · 2 ATP",cx,cy+33,11,"#ffffff","800","center");
     ctx!.restore();
     if(!krebsStalled){
       // carbon spheres travel the FULL clockwise circle; carbon count drops 6C -> 5C -> 4C -> 4C at each quadrant
@@ -230,12 +243,12 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
           const coax=px-14-coaU*150, coay=py-16-coaU*26+Math.sin(t*3+sIdx)*3;
           miniBadge(coax,coay,"−CoA","#fbbf24");
         }
-        // launch one carrier badge just ahead of the chain, mid-quadrant inside the wheel (clear of cardinal labels)
+        // launch one carrier just ahead of the chain, mid-quadrant — compact dot+label strictly inside the ring
         if(qphase>.42&&qphase<.72){
           const tx=-Math.sin(a), ty=Math.cos(a)*.82;
-          const bx=px+tx*20-Math.cos(a)*16, by=py+ty*20-Math.sin(a)*13;
+          const bx=px+tx*16-Math.cos(a)*10, by=py+ty*16-Math.sin(a)*8;
           const [lab,col]=carrier[quadrant];
-          miniBadge(bx,by,lab,col);
+          glowDot(bx,by,5,col,14); const lx=bx-Math.cos(a)*13, ly=by-Math.sin(a)*10; text(lab,lx,ly,9,"#ffffff","900","center"); track(lx-24,ly-10,48,20,lab);
         }
         // shed CO2 outward just after the two decarboxylation steps (entering 5C and 4C stages)
         if((quadrant===1||quadrant===2)&&qphase>.18&&qphase<.5){
@@ -315,7 +328,7 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
         ctx!.save();ctx!.globalAlpha=.5;ctx!.strokeStyle="#f0abfc";ctx!.lineWidth=3;ctx!.beginPath();ctx!.moveTo(x,428);ctx!.lineTo(x,498);ctx!.stroke();ctx!.restore();
       });
       // 2) NADH badges fly DOWN from matrix sources to dock at Complex I; FADH2 to Complex II
-      const nadhSources:[number,number][]=[[160,296],[822,158]];
+      const nadhSources:[number,number][]=[[300,352],[822,158]];
       nadhSources.forEach(([sx,sy],si)=>{
         const u=(t*.4+si*.5)%1;
         if(u<.82){flyMini(sx,sy,(sx+130)/2+24,332,142,438,u/.82,"NADH","#22d3ee");}
@@ -371,6 +384,21 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     if(state.mode==="lactate"){rr(800,622,376,38,11,"rgba(60,10,40,.92)","#f472b6");text("Lactate fermentation · no CO₂",988,645,12,"#fbcfe8","800","center");}
     else if(state.mode==="ethanol"){rr(800,622,376,38,11,"rgba(60,30,5,.92)","#fb923c");text("Ethanol fermentation · CO₂ released",988,645,12,"#ffedd5","800","center");}
     else if(!state.oxygen){rr(800,622,376,38,11,"rgba(60,10,20,.92)","#f87171");text("O₂ OFF — chain stalled · glycolysis only",988,645,12,"#fecaca","800","center");}
+
+    // --- TOP TEXT LAYER: every readable label redrawn above all moving badges/particles ---
+    ctx!.save();ctx!.shadowColor="rgba(20,5,25,.95)";ctx!.shadowBlur=5;
+    text("each TP oxidized: NAD⁺ → NADH",160,306,11,"#7dd3fc","800","center");
+    text("net per glucose: 2 ATP · 2 NADH · 2 pyruvate",160,366,11,"#d1fae5","700","center");
+    text("−CO₂ · NAD⁺ → NADH · +CoA",470,140,12,"#fde68a","800","center");
+    text("lysis: splits in two",160,234,11,"#ffe9c9","700","center");
+    text("2 ATP → 2 ADP + Pi",160,138,12,"#ffd166","800","center");
+    ctx!.restore();
+    rr(252,272,132,28,14,"rgba(24,10,28,.88)","#f9a8d4");text("transport protein",318,290,11,"#ffffff","800","center");track(252,272,132,28,"Transport protein");
+    // Krebs cardinal labels on top of ring carriers
+    ctx!.save();ctx!.globalAlpha=Math.max(kAlpha,.55)*mitoDim;ctx!.shadowColor="rgba(20,5,25,.9)";ctx!.shadowBlur=5;
+    molLabel(cx-24,cy-rad,"Citrate · 6C",6,"#34d399","Acetyl-CoA (2C) + OAA (4C) → Citrate (6C) + CoA",212);
+    molLabel(cx-rad-153,cy+52,"Oxaloacetate · 4C",4,"#34d399","FAD → FADH₂ · NAD⁺ → NADH · OAA regenerated",224);
+    ctx!.restore();
 
     // walkthrough halo
     if(state.walkthroughActive && state.step>=0){
