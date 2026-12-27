@@ -86,7 +86,7 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
         pools.nadh=Math.max(10,pools.nadh-dt*1.5);
         pools.fadh2=Math.max(0,pools.fadh2-dt*4);
         pools.pyruvate=Math.min(85,pools.pyruvate+dt*1.5);
-        pools.oxygen=Math.max(0,pools.oxygen-dt*3);
+        pools.oxygen=0; // anaerobic mode = no O2 available: pool pinned at 0%
         pools.nad=Math.min(100,pools.nad+dt*2);
       } else if(!state.oxygen){
         pools.atp=Math.max(0,pools.atp-dt*4);
@@ -119,7 +119,7 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
 
     // Live molecule pools top-right
     rr(862,12,326,92,14,"rgba(24,10,28,.92)","#8a5aa8");text("LIVE MOLECULE POOLS",878,32,14,"#f3e6ff","900");
-    ([["ATP",pools.atp,"#ffb020"],["NADH",pools.nadh,"#22d3ee"],["FADH₂",pools.fadh2,"#2dd4ff"],["Pyruvate",pools.pyruvate,"#34d399"],["O₂",pools.oxygen,"#f472b6"],["NAD⁺",pools.nad,"#a78bfa"]] as const).forEach(([name,val,color],i)=>{
+    ([["ATP",pools.atp,"#ffb020"],["NADH",pools.nadh,"#22d3ee"],["FADH₂",pools.fadh2,"#2dd4ff"],["Pyruvate",pools.pyruvate,"#34d399"],["O₂",anaerobic?0:pools.oxygen,"#f472b6"],["NAD⁺",pools.nad,"#a78bfa"]] as const).forEach(([name,val,color],i)=>{
       const x=878+(i%2)*152,y=44+Math.floor(i/2)*21;
       text(String(name),x,y+9,12,"#ffffff","800");
       rr(x+58,y,56,8,4,"#3b2a52");rr(x+58,y,56*(Number(val)/100),8,4,String(color));
@@ -142,11 +142,11 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     line([[160,196],[160,212]],"#ffe9b0",3);arrowHead(160,216,Math.PI/2,"#ffe9b0");
     // Two TP under one pill (two chains)
     rr(55,246,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Triose phosphate · 3C",160,262,13,"#ffffff","800","center");track(55,246,210,52,"Triose phosphate · 3C");
-    chain(128,282,3,"#34d399",.9);chain(192,282,3,"#34d399",.9);
+    chain(128,276,3,"#34d399",.9);chain(192,276,3,"#34d399",.9);
     // glycolysis launches ATP + NADH badges rightward (FADH₂ is NOT made here) — drawn UNDER the text labels
     {const au=(t*.5)%1; flyMini(212,282,280,246,304,256,au,"ATP","#ffb020");
-     const nu=(t*.5+.5)%1; flyMini(286,352,310,372,340,378,nu,"NADH","#22d3ee");}
-    text("each TP oxidized: NAD⁺ → NADH",160,306,11,"#7dd3fc","800","center");
+     const nu=(t*.5+.5)%1; if(!anaerobic)flyMini(286,352,310,372,340,378,nu,"NADH","#22d3ee");}
+    text("each TP oxidized: NAD⁺ → NADH",160,anaerobic?294:306,11,"#7dd3fc","800","center");
     if(state.mode==="aerobic"){
       rr(55,314,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,330,13,"#ffffff","800","center");track(55,314,210,42,"Pyruvate · 3C");
       chain(128,350,3,"#34d399",.9);chain(192,350,3,"#34d399",.9);
@@ -159,20 +159,21 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     rr(55,314,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,330,13,"#ffffff","800","center");track(55,314,210,42,"Pyruvate · 3C");
     rr(252,272,132,28,14,"rgba(24,10,28,.88)","#f9a8d4");text("transport protein",318,290,11,"#ffffff","800","center");track(252,272,132,28,"Transport protein");
       // keep key glycolysis labels on top of any flying badge that passes over them
-      text("each TP oxidized: NAD⁺ → NADH",160,306,11,"#7dd3fc","800","center");
+      text("each TP oxidized: NAD⁺ → NADH",160,anaerobic?294:306,11,"#7dd3fc","800","center");
       text("net per glucose: 2 ATP · 2 NADH · 2 pyruvate",160,366,11,"#d1fae5","700","center");
     } else if(state.mode==="lactate"){
-      rr(55,314,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,330,13,"#ffffff","800","center");track(55,314,210,42,"Pyruvate · 3C");
-      chain(128,350,3,"#34d399",.9);chain(192,350,3,"#34d399",.9);
-      text("pyruvate + NADH → lactate + NAD⁺",160,360,12,"#fbcfe8","800","center");
-      molLabel(160,382,"Lactate · 3C",3,"#f472b6",undefined,170);
+      // anaerobic: pyruvate pill raised 12px; NO "net per glucose" line here (aerobic-only) so nothing collides
+      rr(55,302,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,318,13,"#ffffff","800","center");track(55,302,210,42,"Pyruvate · 3C");
+      chain(128,338,3,"#34d399",.9);chain(192,338,3,"#34d399",.9);
+      text("pyruvate + NADH → lactate + NAD⁺",160,350,12,"#fbcfe8","800","center");
+      molLabel(160,374,"Lactate · 3C",3,"#f472b6",undefined,170);
     } else {
-      rr(55,314,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,330,13,"#ffffff","800","center");track(55,314,210,42,"Pyruvate · 3C");
-      chain(128,350,3,"#34d399",.9);chain(192,350,3,"#34d399",.9);
-      text("pyruvate + NADH → ethanol + CO₂ + NAD⁺",160,360,12,"#fed7aa","800","center");
-      molLabel(160,382,"Ethanol · 2C",2,"#fb923c","+ CO₂ (1C)",170);
-      for(let i=0;i<6;i++){const bx=272+((i*37+t*24)%80),by=420-((t*36+i*44)%110);ctx!.beginPath();ctx!.arc(bx,by,5+(i%2)*2,0,Math.PI*2);ctx!.strokeStyle="#fed7aa";ctx!.lineWidth=2;ctx!.stroke();text("CO₂",bx,by+4,10,"#ffedd5","800","center");}
-      track(272,310,80,110,"CO₂");
+      rr(55,302,210,24,12,"rgba(24,10,28,.88)","rgba(255,214,140,.5)");text("2 × Pyruvate · 3C",160,318,13,"#ffffff","800","center");track(55,302,210,42,"Pyruvate · 3C");
+      chain(128,338,3,"#34d399",.9);chain(192,338,3,"#34d399",.9);
+      text("pyruvate + NADH → ethanol + CO₂ + NAD⁺",160,350,12,"#fed7aa","800","center");
+      molLabel(160,374,"Ethanol · 2C",2,"#fb923c","+ CO₂ (1C)",170);
+      for(let i=0;i<6;i++){const bx=292+((i*37+t*24)%64),by=400-((t*36+i*44)%88);ctx!.beginPath();ctx!.arc(bx,by,5+(i%2)*2,0,Math.PI*2);ctx!.strokeStyle="#fed7aa";ctx!.lineWidth=2;ctx!.stroke();text("CO₂",bx,by+4,10,"#ffedd5","800","center");}
+      track(292,306,64,94,"CO₂");
     }
     // small carrier dots drifting in cytoplasm (no label overlap)
     if(pools.nadh>2){const x=300+((t*36)%70),y=96+((t*22)%70);glowDot(x,y,5,"#22d3ee",14);}
@@ -196,7 +197,7 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     // CO2 from link (static marker when stalled/paused)
     if(anaerobic||!state.oxygen){glowDot(572,100+Math.sin(t*2)*4,8,"#fb923c",18);text("CO₂",572,84,13,"#ffedd5","800","center");track(557,85,32,32,"CO₂");}
     ctx!.restore();
-    if(anaerobic){text("LINK PAUSED (ANAEROBIC)",470,240,12,"#f9a8d4","800","center");}
+    if(anaerobic){rr(382,222,176,24,12,"rgba(60,10,40,.92)","#f472b6");text("LINK PAUSED (ANAEROBIC)",470,238,11,"#fbcfe8","900","center");track(382,222,176,24,"Link Reaction");}
     else if(!state.oxygen){text("LINK STALLED — NAD⁺ DEPLETED (O₂ OFF)",470,240,12,"#fca5a5","800","center");}
 
     ctx!.save();ctx!.setLineDash([6,5]);ctx!.lineWidth=3;ctx!.strokeStyle="#fde68a";ctx!.beginPath();ctx!.moveTo(552,194);ctx!.quadraticCurveTo(650,180,736,150);ctx!.stroke();ctx!.restore();arrowHead(742,148,-.5,"#fde68a");
@@ -217,7 +218,7 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     // 6 o'clock 4C
     molLabel(cx,cy+rad+22,"4C compound · Succinyl-CoA → Malate",4,"#a3e635","−CO₂ · NADH · 1 ATP",210);
     // 9 o'clock Oxaloacetate 4C
-    molLabel(cx-rad-153,cy+52,"Oxaloacetate · 4C",4,"#34d399","FAD → FADH₂ · NAD⁺ → NADH · OAA regenerated",224);
+    molLabel(cx-rad-153,cy+72,"Oxaloacetate · 4C",4,"#34d399","FAD → FADH₂ · NAD⁺ → NADH · OAA regenerated",224);
     molLabel(cx+rad+88,cy,"5C intermediate · α-ketoglutarate",5,"#2dd4bf","−CO₂ · NAD⁺ → NADH",196);
     molLabel(cx,cy+rad+22,"4C compound · Succinyl-CoA → Malate",4,"#a3e635","−CO₂ · NADH · 1 ATP",210);
     text(krebsStalled?"KREBS":"KREBS CYCLE",cx,cy-14,13,"#ffe4e6","900","center");
@@ -387,8 +388,10 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
 
     // --- TOP TEXT LAYER: every readable label redrawn above all moving badges/particles ---
     ctx!.save();ctx!.shadowColor="rgba(20,5,25,.95)";ctx!.shadowBlur=5;
-    text("each TP oxidized: NAD⁺ → NADH",160,306,11,"#7dd3fc","800","center");
-    text("net per glucose: 2 ATP · 2 NADH · 2 pyruvate",160,366,11,"#d1fae5","700","center");
+    text("each TP oxidized: NAD⁺ → NADH",160,anaerobic?294:306,11,"#7dd3fc","800","center");
+    if(!anaerobic)text("net per glucose: 2 ATP · 2 NADH · 2 pyruvate",160,366,11,"#d1fae5","700","center");
+    else if(state.mode==="lactate")text("pyruvate + NADH → lactate + NAD⁺",160,350,12,"#fbcfe8","800","center");
+    else text("pyruvate + NADH → ethanol + CO₂ + NAD⁺",160,350,12,"#fed7aa","800","center");
     text("−CO₂ · NAD⁺ → NADH · +CoA",470,140,12,"#fde68a","800","center");
     text("lysis: splits in two",160,234,11,"#ffe9c9","700","center");
     text("2 ATP → 2 ADP + Pi",160,138,12,"#ffd166","800","center");
@@ -397,7 +400,7 @@ function drawScene(canvas: HTMLCanvasElement, state: { playing: boolean; oxygen:
     // Krebs cardinal labels on top of ring carriers
     ctx!.save();ctx!.globalAlpha=Math.max(kAlpha,.55)*mitoDim;ctx!.shadowColor="rgba(20,5,25,.9)";ctx!.shadowBlur=5;
     molLabel(cx-24,cy-rad,"Citrate · 6C",6,"#34d399","Acetyl-CoA (2C) + OAA (4C) → Citrate (6C) + CoA",212);
-    molLabel(cx-rad-153,cy+52,"Oxaloacetate · 4C",4,"#34d399","FAD → FADH₂ · NAD⁺ → NADH · OAA regenerated",224);
+    molLabel(cx-rad-153,cy+72,"Oxaloacetate · 4C",4,"#34d399","FAD → FADH₂ · NAD⁺ → NADH · OAA regenerated",224);
     ctx!.restore();
 
     // walkthrough halo
@@ -424,7 +427,8 @@ export default function Home() {
   const [playing,setPlaying]=useState(true),[oxygen,setOxygen]=useState(true),[mode,setMode]=useState<Mode>("aerobic"),[speed,setSpeed]=useState(1),[step,setStep]=useState(-1),[walkthroughActive,setWalkthroughActive]=useState(false),[tip,setTip]=useState<Tip>(null);
   const [pools,setPools]=useState<Pools>({atp:55,nadh:52,fadh2:40,pyruvate:45,oxygen:80,nad:60});
   useLayoutEffect(()=>{if(!canvasRef.current)return;return drawScene(canvasRef.current,{playing,oxygen,mode,speed,step,walkthroughActive,pools,tip:setTip,setPools});},[playing,oxygen,mode,speed,step,walkthroughActive]);
-  const goToStep=(next:number)=>{const config=getWalkthroughStep(next);setPlaying(config.autoPlay??false);setWalkthroughActive(true);setStep(config.index);setMode(config.mode);setOxygen(config.oxygen);};
+  const selectMode=(m:Mode)=>{setMode(m); if(m==="aerobic"){setOxygen(true);}else{setOxygen(false); setPools(prev=>({...prev,oxygen:0}));}};
+  const goToStep=(next:number)=>{const config=getWalkthroughStep(next);setPlaying(config.autoPlay??false);setWalkthroughActive(true);setStep(config.index);setMode(config.mode);setOxygen(config.mode==="aerobic"?config.oxygen:false); if(config.mode!=="aerobic")setPools(prev=>({...prev,oxygen:0}));};
   const exitWalkthrough=()=>{setWalkthroughActive(false);setStep(-1);};
   const reset=()=>{setPlaying(true);setOxygen(true);setMode("aerobic");setSpeed(1);setStep(-1);setWalkthroughActive(false);setPools({atp:55,nadh:52,fadh2:40,pyruvate:45,oxygen:80,nad:60});};
   const walkthrough=()=>walkthroughActive?goToStep(step+1):goToStep(0);
@@ -432,10 +436,10 @@ export default function Home() {
   return <main className="lab-page">
     <header className="masthead"><a className="brand" href="#top" aria-label="MitoLab home"><span className="brand-mark"><Atom size={21}/></span><span>mito<span className="brand-light">lab</span><small>IB BIOLOGY · TOPIC C1.2</small></span></a><div className="header-note"><span className="live-dot"/> CELL RESPIRATION, IN MOTION <span className="assessment">FIRST ASSESSMENT 2025</span></div></header>
     <section className="intro" id="top"><div><div className="eyebrow"><Flame size={14}/> THE MITOCHONDRION LAB</div><h1>Follow the <em>electrons.</em><br/>Count the ATP.</h1><p>Watch glucose be oxidized step by step — glycolysis, the link reaction and the Krebs cycle feeding the electron transport chain, until oxygen turns electrons into water and protons into ATP.</p></div><div className="intro-stamp"><span>02</span><div>GLUCOSE<br/>TO ATP</div><Zap size={20}/></div></section>
-    <section className="console" aria-label="Cell respiration simulation"><div className="console-top"><div className="console-title"><span className="status-pip"/><div><strong>MITOCHONDRION / LIVE SIMULATION</strong><small>Three zones · one continuous oxidation</small></div></div><div className="mode-switch" role="group" aria-label="Respiration mode"><button className={mode==="aerobic"?"selected":""} onClick={()=>setMode("aerobic")}>Aerobic</button><button className={mode==="lactate"?"selected":""} onClick={()=>setMode("lactate")}>Lactate</button><button className={mode==="ethanol"?"selected":""} onClick={()=>setMode("ethanol")}>Ethanol</button></div></div>
+    <section className="console" aria-label="Cell respiration simulation"><div className="console-top"><div className="console-title"><span className="status-pip"/><div><strong>MITOCHONDRION / LIVE SIMULATION</strong><small>Three zones · one continuous oxidation</small></div></div><div className="mode-switch" role="group" aria-label="Respiration mode"><button className={mode==="aerobic"?"selected":""} onClick={()=>selectMode("aerobic")}>Aerobic</button><button className={mode==="lactate"?"selected":""} onClick={()=>selectMode("lactate")}>Lactate</button><button className={mode==="ethanol"?"selected":""} onClick={()=>selectMode("ethanol")}>Ethanol</button></div></div>
       <div className="canvas-wrap"><canvas ref={canvasRef} aria-label="Animated cell respiration simulation. Hover over a molecule or protein complex to learn its role." />{tip&&<div className="canvas-tip" style={{left:`${Math.min(78,Math.max(2,tip.x/W*100))}%`,top:`${Math.min(73,Math.max(4,tip.y/H*100))}%`}}><b>{tip.title}</b><span>{tip.text}</span></div>}</div>
       {walkthroughActive&&<div className="walkthrough-card" role="region" aria-label="Cell respiration walkthrough step"><div className="walkthrough-copy"><span>STEP {step+1} OF {walkthroughSteps.length} · {modeLabel.toUpperCase()} · O₂ {oxygen?"ON":"OFF"}</span><strong>{walkthroughSteps[step]?.title}</strong><p>{walkthroughSteps[step]?.text}</p></div><div className="walkthrough-actions"><button onClick={()=>goToStep(step-1)} disabled={step===0}>Previous</button><button className="walkthrough-next" onClick={()=>step===walkthroughSteps.length-1?exitWalkthrough():goToStep(step+1)}>{step===walkthroughSteps.length-1?"Finish":"Next"} <ChevronRight size={13}/></button><button className="walkthrough-exit" onClick={exitWalkthrough}>Exit Walkthrough</button></div></div>}
-      <div className="toolbar"><button className="play-button" onClick={()=>setPlaying(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>} {playing?"Pause":"Play"}</button><button onClick={walkthrough}><SkipForward size={15}/> {walkthroughActive?"Next step":"Walkthrough"}</button><label className="speed-control"><span>Speed</span><input type="range" min="0.35" max="2" step="0.05" value={speed} onChange={e=>setSpeed(+e.target.value)}/><b>{speed.toFixed(1)}×</b></label><button className={`oxygen-toggle ${oxygen?"on":"off"}`} onClick={()=>setOxygen(!oxygen)} aria-label="Toggle oxygen diagnostic">{oxygen?"O₂ ON":"O₂ OFF"}</button><button className="reset-button" onClick={reset} aria-label="Reset simulation"><RotateCcw size={15}/><span>Reset</span></button></div>
+      <div className="toolbar"><button className="play-button" onClick={()=>setPlaying(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>} {playing?"Pause":"Play"}</button><button onClick={walkthrough}><SkipForward size={15}/> {walkthroughActive?"Next step":"Walkthrough"}</button><label className="speed-control"><span>Speed</span><input type="range" min="0.35" max="2" step="0.05" value={speed} onChange={e=>setSpeed(+e.target.value)}/><b>{speed.toFixed(1)}×</b></label><button className={`oxygen-toggle ${mode!=="aerobic"||!oxygen?"off":"on"}`} onClick={()=>setOxygen(!oxygen)} aria-label="Toggle oxygen diagnostic">{mode!=="aerobic"||!oxygen?"O₂ OFF":"O₂ ON"}</button><button className="reset-button" onClick={reset} aria-label="Reset simulation"><RotateCcw size={15}/><span>Reset</span></button></div>
     </section>
     <section className="below"><div className="flow-note"><div className="note-icon"><Activity size={18}/></div><div><span className="eyebrow">THE BIG PICTURE</span><p><b>Glycolysis</b> nets 2 ATP in the cytoplasm. <b>Pyruvate oxidation and the Krebs cycle</b> release CO₂ and load NADH/FADH₂. The <b>electron transport chain</b> uses O₂ to build a proton gradient — and ATP synthase spends it to make most of the cell's ATP.</p></div></div><div className="stoich"><span className="eyebrow">PER GLUCOSE, FULLY OXIDIZED</span><strong>6 CO₂ <i>→</i> ~32 ATP</strong><small>2 ATP glycolysis · 2 ATP Krebs · rest oxidative phosphorylation</small></div></section>
     <section className="creator-signoff" aria-label="Author credit"><div className="signoff-rule"/><div className="signoff-giraffe"><img src="/assets/ms-joyce-ho.gif" alt="Animated giraffe signature"/><span>Created by<br/><b>Ms. Joyce Ho</b></span></div><div className="signoff-caption">MITOLAB · IB BIOLOGY 2025</div></section>
